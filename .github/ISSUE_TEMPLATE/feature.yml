@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest a change to a desktop workflow.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: What are you trying to do?
+      description: Describe the apps and how you want them arranged.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: How should Fuse respond?
+      description: Include a gesture, shortcut or sketch if useful.

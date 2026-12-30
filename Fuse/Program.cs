@@ -1,0 +1,153 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Microsoft.Win32;
+
+namespace Fuse;
+
+sealed class Settings
+{
+    public int Distance { get; set; }=44;
+    public int Gap { get; set; }=10;
+    public string[] Excluded { get; set; }=[];
+    [JsonIgnore] public HashSet<int> Only { get; }=[];
+    static string FileName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Fuse","settings.json");
+    public static Settings Load()
+    {
+        try
+        {
+            var p=JsonSerializer.Deserialize<Settings>(File.ReadAllText(FileName))!;
+            p.Gap=Math.Clamp(p.Gap,6,22);
+            p.Distance=Math.Clamp(p.Distance,22,90);
+            p.Excluded??=[];
+            return p;
+        }
+        catch { return new(); }
+    }
+    public void Save()
+    {
+        Directory.CreateDirectory(Path.GetDirectoryName(FileName)!);
+        File.WriteAllText(FileName,JsonSerializer.Serialize(this));
+    }
+}
+
+sealed class Preferences : Form
+{
+    const string Key=@"Software\Microsoft\Windows\CurrentVersion\Run";
+    public Preferences(Settings prefs, Icon icon)
+    {
+        Text="Fuse  /  Preferences";
+        Icon=icon;
+        AutoScaleMode=AutoScaleMode.Dpi;
+        AutoScaleDimensions=new(96,96);
+        ClientSize=new(460,510);
+        FormBorderStyle=FormBorderStyle.FixedDialog;
+        StartPosition=FormStartPosition.CenterScreen;
+        MaximizeBox=MinimizeBox=false;
+        bool dark=(int?)Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1)==0;
+        BackColor=dark ? Color.FromArgb(20,29,39) : Color.FromArgb(244,248,249);
+        ForeColor=dark ? Color.WhiteSmoke : Color.FromArgb(23,38,49);
+        Font=new("Segoe UI",10);
+        void LabelAt(string s,int y,int size=10,bool bold=false)
+        {
+            Controls.Add(new Label{Text=s,Location=new(26,y),AutoSize=true,Font=new Font("Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular)});
+        }
+        NumericUpDown Field(string text,int y,int min,int max,int value)
+        {
+            LabelAt(text,y+3);
+            var field=new NumericUpDown{Location=new(338,y),Size=new(94,28),Minimum=min,Maximum=max,Value=value};
+            Controls.Add(field);
+            return field;
+        }
+        LabelAt("Fuse",19,21,true);
+        LabelAt("Drag windows close together. Release when they glow.",69);
+        LabelAt("Drag a divider to resize or a title bar to move the group.",94);
+        LabelAt("Ctrl + drag detaches. Shift + drag skips snapping.",119);
+        var reach=Field("Magnetic distance (logical pixels)",171,22,90,prefs.Distance);
+        var gap=Field("Gap for new groups (logical pixels)",214,6,22,prefs.Gap);
+        LabelAt("Excluded apps",267,10,true);
+        LabelAt("Enter process names separated by commas.",292);
+        var apps=new TextBox{Location=new(26,322),Size=new(406,29),Text=string.Join(", ",prefs.Excluded),PlaceholderText="Example: Teams, Photoshop"};
+        using var key=Registry.CurrentUser.OpenSubKey(Key);
+        var startup=new CheckBox{Text="Start Fuse when I sign in",Checked=key?.GetValue("Fuse")!=null,Location=new(26,376),AutoSize=true};
+        var save=new Button{Text="Save changes",Location=new(280,441),Size=new(152,42),BackColor=Color.FromArgb(120,238,211),ForeColor=Color.FromArgb(10,39,41),FlatStyle=FlatStyle.Flat};
+        save.FlatAppearance.BorderSize=0;
+        var cancel=new Button{Text="Cancel",Location=new(172,441),Size=new(96,42),FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
+        cancel.FlatAppearance.BorderSize=0;
+        Controls.AddRange([apps,startup,cancel,save]);
+        AcceptButton=save; CancelButton=cancel;
+        save.Click+=(_,_)=>{
+            try
+            {
+                using var run=Registry.CurrentUser.CreateSubKey(Key);
+                if(startup.Checked) run.SetValue("Fuse","\""+Environment.ProcessPath+"\"");
+                else if(run.GetValue("Fuse") is string old && old.Trim('"').EndsWith("Fuse.exe",StringComparison.OrdinalIgnoreCase)) run.DeleteValue("Fuse",false);
+                prefs.Distance=(int)reach.Value;
+                prefs.Gap=(int)gap.Value;
+                prefs.Excluded=apps.Text.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)
+                    .Select(s=>s.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?s[..^4]:s).ToArray();
+                prefs.Save();
+                Close();
+            }
+            catch(Exception e) {MessageBox.Show(e.Message,"Unable to save");}
+        };
+    }
+}
+
+sealed class Tray : ApplicationContext
+{
+    readonly NotifyIcon tray;
+    readonly Manager manager;
+    readonly ContextMenuStrip menu=new();
+    Preferences? dialog;
+    public Tray(Settings prefs)
+    {
+        var icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
+        tray=new(){Icon=icon,Text="Fuse • Magnetic window groups",ContextMenuStrip=menu,Visible=true};
+        manager=new(prefs,s=>tray.ShowBalloonTip(3000,"Fuse",s,ToolTipIcon.Info));
+        void Open()
+        {
+            if(dialog is { IsDisposed:false }) {dialog.Activate(); return;}
+            dialog=new(prefs,icon);
+            dialog.Show();
+            dialog.Activate();
+        }
+        tray.DoubleClick+=(_,_)=>Open();
+        var status=menu.Items.Add("Fuse");
+        status.Enabled=false;
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Preferences…",null,(_,_)=>Open());
+        var pause=menu.Items.Add("Pause and release groups",null,(_,_)=>manager.Pause(!manager.Paused));
+        var release=menu.Items.Add("Ungroup all",null,(_,_)=>manager.Release());
+        menu.Opening+=(_,_)=>{
+            status.Text=manager.Paused?"Fuse   •   Paused":$"Fuse   •   {manager.Count} active group{(manager.Count==1?"":"s")}";
+            release.Enabled=manager.Count>0;
+            pause.Text=manager.Paused?"Resume":"Pause and release groups";
+        };
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Exit Fuse",null,(_,_)=>ExitThread());
+        if(prefs.Only.Count==0) tray.ShowBalloonTip(3500,"Fuse is ready","Drag windows near each other to group them. Double-click the tray icon for preferences.",ToolTipIcon.Info);
+    }
+    protected override void Dispose(bool disposing)
+    {
+        if(disposing) {manager.Dispose(); tray.Visible=false; tray.Dispose(); menu.Dispose(); dialog?.Dispose();}
+        base.Dispose(disposing);
+    }
+}
+static class Program
+{
+    [STAThread]
+    static void Main(string[] args)
+    {
+        ApplicationConfiguration.Initialize();
+        using var mutex=new Mutex(true,@"Local\Fuse.WindowGroups.1",out bool first);
+        if(!first) { MessageBox.Show("Fuse is already running in the notification area.","Fuse"); return; }
+        var prefs=Settings.Load();
+        if(args.Length>1 && args[0]=="--only-pids")
+        {
+            prefs=new();
+            foreach(var id in args.Skip(1)) prefs.Only.Add(int.Parse(id));
+        }
+        using var tray = new Tray(prefs);
+        Application.Run(tray);
+    }
+}

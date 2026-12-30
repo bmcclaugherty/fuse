@@ -1,0 +1,22 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Fuse" Version="$(var.FuseVersion)" Manufacturer="Fuse" Scope="perUser" UpgradeCode="04768373-4618-4B14-9DAF-19D7FA64429E">
+    <MajorUpgrade DowngradeErrorMessage="A newer version of Fuse is installed."/>
+    <MediaTemplate EmbedCab="yes" CompressionLevel="none" />
+    <Icon Id="FuseIcon" SourceFile="Fuse\Fuse.ico" />
+    <Property Id="ARPPRODUCTICON" Value="FuseIcon"/>
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Fuse">
+          <Component Id="App" Guid="DE772C0D-8AF9-46ED-BDD6-CC0F05974F02">
+            <File Id="FuseFile" Source="dist\Fuse.exe"/>
+            <Shortcut Id="StartMenu" Name="Fuse" Directory="ProgramMenuFolder" WorkingDirectory="INSTALLFOLDER" Target="[#FuseFile]" Description="Group desktop windows" Icon="FuseIcon" />
+            <RemoveFolder Id="RemoveDirectory" On="uninstall" />
+            <RegistryValue Root="HKCU" Key="Software\Fuse\Install" Name="Version" Value="$(var.FuseVersion)" Type="string" KeyPath="yes"/>
+          </Component>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder"/>
+    <Feature Id="Main"><ComponentRef Id="App"/></Feature>
+  </Package>
+</Wix>
