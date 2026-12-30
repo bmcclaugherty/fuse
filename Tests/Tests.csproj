@@ -6,5 +6,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
   </PropertyGroup>
-  <ItemGroup><Compile Include="../Fuse/Layout.cs" Link="Layout.cs"/></ItemGroup>
+  <ItemGroup>
+    <Compile Include="../Fuse/Layout.cs" Link="Layout.cs"/>
+    <Compile Include="../Fuse/Workspaces.cs" Link="Workspaces.cs"/>
+  </ItemGroup>
 </Project>

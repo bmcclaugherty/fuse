@@ -55,9 +55,59 @@ internal static class Win
         try { using var p = Process.GetProcessById(Pid(h)); return p.ProcessName; }
         catch { return ""; }
     }
-    public static bool Eligible(nint h, Settings prefs)
+    [DllImport("user32")] static extern int GetWindowTextW(nint h, [MarshalAs(UnmanagedType.LPWStr)] StringBuilder buffer, int size);
+    [DllImport("user32")] static extern bool EnumChildWindows(nint parent, EnumHandler cb, nint arg);
+    [DllImport("user32")] static extern nint MonitorFromPoint(Point point, uint flags);
+    [DllImport("shcore")] static extern int GetDpiForMonitor(nint monitor, int kind, out uint x, out uint y);
+
+    public static int Dpi(Screen screen)
     {
-        if (!IsWindowVisible(h) || IsIconic(h) || IsZoomed(h) || Cloaked(h)) return false;
+        var bounds = screen.Bounds;
+        var monitor = MonitorFromPoint(new Point(bounds.Left + bounds.Width/2, bounds.Top + bounds.Height/2), 2);
+        return GetDpiForMonitor(monitor, 0, out uint dpi, out _) == 0 ? (int)dpi : 96;
+    }
+
+    public static LiveWindow Describe(nint h)
+    {
+        string app = ProcessName(h);
+        int pid = Pid(h);
+        if (app.Equals("ApplicationFrameHost", StringComparison.OrdinalIgnoreCase))
+        {
+            // Packaged Windows apps can share the same frame host.
+            EnumChildWindows(h, (child, _) => {
+                if (Pid(child) == pid) return true;
+                string childName = ProcessName(child);
+                if (childName.Length == 0) return true;
+                app = childName;
+                return false;
+            }, 0);
+        }
+        var text = new StringBuilder(2048);
+        GetWindowTextW(h, text, text.Capacity);
+        string title = text.ToString();
+        return new(h, WindowKey.Create(app, title), title, pid);
+    }
+
+    public static List<LiveWindow> Candidates(Settings prefs, HashSet<string> apps)
+    {
+        List<LiveWindow> result = [];
+        EnumWindows((h, _) => {
+            if (Eligible(h, prefs, true))
+            {
+                var w = Describe(h);
+                if (apps.Contains(w.Key.App) && !prefs.Excluded.Contains(w.Key.App, StringComparer.OrdinalIgnoreCase))
+                    result.Add(w);
+            }
+            return true;
+        }, 0);
+        return result;
+    }
+
+    public static bool Eligible(nint h, Settings prefs, bool includeRestorable = false)
+    {
+        if (!IsWindowVisible(h) || Cloaked(h)) return false;
+        bool suspended = IsIconic(h) || IsZoomed(h);
+        if (!includeRestorable && suspended) return false;
         int pid = Pid(h);
         if (pid == 0 || pid == Environment.ProcessId || (prefs.Only.Count > 0 && !prefs.Only.Contains(pid))) return false;
         if ((GetWindowLongW(h, -16) & 0x40040000) != 0x40000 || (GetWindowLongW(h, -20) & 0x08000088) != 0) return false;
@@ -65,7 +115,7 @@ internal static class Win
         GetClassNameW(h,name,name.Capacity);
         if (name.ToString() is "Progman" or "WorkerW" or "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "#32770") return false;
         var b = Bounds(h);
-        return b.Width >= 100 && b.Height >= 60 && b != Screen.FromHandle(h).Bounds &&
+        return (suspended || (b.Width >= 100 && b.Height >= 60 && b != Screen.FromHandle(h).Bounds)) &&
             (prefs.Excluded.Length == 0 || !prefs.Excluded.Contains(ProcessName(h),StringComparer.OrdinalIgnoreCase));
     }
     public static List<(nint H,Rectangle Box,bool Candidate)> Targets(nint dragging, Settings prefs)

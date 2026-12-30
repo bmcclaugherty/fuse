@@ -9,7 +9,7 @@ sealed class Group(Layout layout)
 }
 
 sealed record Match(nint Target, Rectangle Box, Edge Edge, Layout Result);
-sealed class Manager : IDisposable
+sealed partial class Manager : IDisposable
 {
     readonly Settings prefs;
     readonly List<Group> groups = [];
@@ -64,7 +64,7 @@ sealed class Manager : IDisposable
     Group? Find(nint h) => groups.FirstOrDefault(g=>g.Members.Contains(h));
     void HandleEvent(uint ev,nint h)
     {
-        if (disposed || Paused) return;
+        if (disposed || Paused || ApplyingWorkspace) return;
         if (snapping!=null && (ev==10 || (ev is 22 or 0x8001 && snapping.Members.Contains(h)))) FinishSnap();
         if (ev==10)
         {
@@ -272,7 +272,7 @@ sealed class Manager : IDisposable
     }
     void Tick()
     {
-        if (Paused) return;
+        if (Paused || ApplyingWorkspace) return;
         if (snapping!=null) { Animate(); return; }
         if (moving!=0)
         {
@@ -319,7 +319,7 @@ sealed class Manager : IDisposable
     {
         if(resizing!=null || disposed) return;
         var group=Find(Win.GetForegroundWindow());
-        if (Paused || snapping!=null || moving!=0 || group==null || group.Minimized || group.Members.Any(Win.Cloaked))
+        if (Paused || ApplyingWorkspace || snapping!=null || moving!=0 || group==null || group.Minimized || group.Members.Any(Win.Cloaked))
         { HideGrips(); return; }
         var state=group.State;
         var bars=state.Plan.Bars;

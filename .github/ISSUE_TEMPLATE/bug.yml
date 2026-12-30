@@ -6,7 +6,7 @@ body:
     id: environment
     attributes:
       label: Fuse version, Windows build and display scaling
-      placeholder: "0.1.0 portable, Windows 11 build 26300, 100% and 125%"
+      placeholder: "0.2.0 portable, Windows 11 build 26300, 100% and 125%"
     validations:
       required: true
   - type: textarea

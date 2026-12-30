@@ -4,7 +4,7 @@
 <h1 align="center">Fuse</h1>
 <p align="center"><strong>Drag Windows apps together. Move and resize them as a group.</strong></p>
 <p align="center">
-  Windows 11 x64 &nbsp; · &nbsp; <a href="https://github.com/bmcclaugherty/fuse/releases/tag/v0.1.0">v0.1.0</a> &nbsp; · &nbsp; Runs locally
+  Windows 11 x64 &nbsp; · &nbsp; <a href="https://github.com/bmcclaugherty/fuse/releases/tag/v0.2.0">v0.2.0</a> &nbsp; · &nbsp; Runs locally
 </p>
 
 <p align="center">
@@ -31,6 +31,18 @@ Fuse lives in the Windows notification area. Pull a calculator alongside a brows
 
 The binaries are unsigned. The [release page](https://github.com/bmcclaugherty/fuse/releases/latest) includes SHA-256 checksums for both downloads.
 
+## Saved workspaces
+
+1. Arrange one or more groups. Right-click the Fuse tray icon, choose **Save workspace…** and enter a name. Fuse saves all current groups, including their monitors, positions, gaps and divider proportions. Ungrouped windows are omitted.
+2. Open your apps and choose **Restore workspace → your workspace name**. Fuse matches windows by app and title. If a match is unclear, choose windows by tile position. If an app is missing, open it and click **Refresh**. All tiles need a match before Fuse moves anything.
+3. Choose **Workspaces…** to preview, rename, update or delete a layout. **Update layout** replaces the selected workspace with all current groups. Deleting a workspace leaves the open windows in place.
+
+For automatic restore, check **Restore this workspace when Fuse starts** for one workspace. For sign-in, also enable **Start Fuse when I sign in** in Preferences. Fuse waits up to two minutes for the apps to appear. Opening Workspaces, creating a group, pausing or choosing **Cancel startup restore** stops the wait for this session.
+
+Fuse arranges open windows. You or Windows must reopen apps, tabs and files. If a display is missing, the group moves to the primary display. Saved positions scale to the available work area. Restoring a workspace replaces any existing groups that share its windows.
+
+Workspace names, layout data, process names and SHA-256 fingerprints of window titles stay in `%LOCALAPPDATA%\Fuse\workspaces.json`. Fuse does not save full window titles, screenshots or launch commands there.
+
 ## Controls
 
 | To | Do this |
@@ -43,7 +55,7 @@ The binaries are unsigned. The [release page](https://github.com/bmcclaugherty/f
 | Skip snapping | Hold **Shift** during a drag. Starting a grouped drag with Shift also detaches that window. |
 | Release all groups | Right-click the Fuse tray icon and choose **Ungroup all**. |
 
-Double-click the tray icon to adjust the snap distance, gap, excluded processes or optional sign-in startup. Settings are stored in `%LOCALAPPDATA%\Fuse\settings.json`. Pausing or exiting leaves windows in place and clears group membership.
+Double-click the tray icon to adjust the snap distance, gap, excluded processes or optional sign-in startup. Settings are stored in `%LOCALAPPDATA%\Fuse\settings.json`. Pausing or exiting clears active groups and keeps saved workspaces.
 
 ## Compatibility
 
@@ -51,7 +63,7 @@ Double-click the tray icon to adjust the snap distance, gap, excluded processes 
 - Windows Snap, display changes or an app enforcing a different size can release a group. Windows handles minimize animations.
 - Fuse runs locally using Win32 events and layered windows. Recording is confined to the separate development tools.
 
-To remove Fuse, disable sign-in startup if enabled and exit from the tray. Uninstall through Windows Settings or delete the portable EXE. Preferences are retained.
+To remove Fuse, disable sign-in startup if enabled and exit from the tray. Uninstall through Windows Settings or delete the portable EXE. Preferences and saved workspaces are retained.
 
 ## Contributing
 

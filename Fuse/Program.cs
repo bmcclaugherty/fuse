@@ -97,13 +97,15 @@ sealed class Tray : ApplicationContext
 {
     readonly NotifyIcon tray;
     readonly Manager manager;
+    readonly WorkspaceController workspaces;
     readonly ContextMenuStrip menu=new();
     Preferences? dialog;
-    public Tray(Settings prefs)
+    public Tray(Settings prefs, bool openWorkspaces)
     {
         var icon=Icon.ExtractAssociatedIcon(Environment.ProcessPath!)!;
         tray=new(){Icon=icon,Text="Fuse • Magnetic window groups",ContextMenuStrip=menu,Visible=true};
         manager=new(prefs,s=>tray.ShowBalloonTip(3000,"Fuse",s,ToolTipIcon.Info));
+        workspaces=new(manager,icon,prefs,s=>tray.ShowBalloonTip(3500,"Fuse",s,ToolTipIcon.Info));
         void Open()
         {
             if(dialog is { IsDisposed:false }) {dialog.Activate(); return;}
@@ -115,21 +117,36 @@ sealed class Tray : ApplicationContext
         var status=menu.Items.Add("Fuse");
         status.Enabled=false;
         menu.Items.Add(new ToolStripSeparator());
+        var save=menu.Items.Add("Save workspace…",null,(_,_)=>workspaces.Open(true));
+        var restore=new ToolStripMenuItem("Restore workspace");
+        menu.Items.Add(restore);
+        menu.Items.Add("Workspaces…",null,(_,_)=>workspaces.Open());
+        var stop=menu.Items.Add("Cancel startup restore",null,(_,_)=>workspaces.StopWaiting());
+        menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Preferences…",null,(_,_)=>Open());
-        var pause=menu.Items.Add("Pause and release groups",null,(_,_)=>manager.Pause(!manager.Paused));
+        var pause=menu.Items.Add("Pause and release groups",null,(_,_)=>{ workspaces.StopWaiting(); manager.Pause(!manager.Paused); });
         var release=menu.Items.Add("Ungroup all",null,(_,_)=>manager.Release());
         menu.Opening+=(_,_)=>{
             status.Text=manager.Paused?"Fuse   •   Paused":$"Fuse   •   {manager.Count} active group{(manager.Count==1?"":"s")}";
-            release.Enabled=manager.Count>0;
+            save.Enabled=manager.Count>0 && !manager.Busy && workspaces.Available;
+            stop.Visible=workspaces.Waiting;
+            pause.Enabled=!manager.ApplyingWorkspace;
+            release.Enabled=manager.Count>0 && !manager.ApplyingWorkspace;
+            restore.Enabled=!manager.Paused && !manager.Busy && workspaces.Library.Items.Length>0;
+            while(restore.DropDownItems.Count>0) restore.DropDownItems[0].Dispose();
+            foreach(var workspace in workspaces.Library.Items)
+                restore.DropDownItems.Add(workspace.Name.Replace("&","&&"),null,async (_,_)=>await workspaces.Restore(workspace,null));
             pause.Text=manager.Paused?"Resume":"Pause and release groups";
         };
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Exit Fuse",null,(_,_)=>ExitThread());
-        if(prefs.Only.Count==0) tray.ShowBalloonTip(3500,"Fuse is ready","Drag windows near each other to group them. Double-click the tray icon for preferences.",ToolTipIcon.Info);
+        if(openWorkspaces) workspaces.Open();
+        else if(prefs.Only.Count==0 && workspaces.Available && !workspaces.Waiting)
+            tray.ShowBalloonTip(3500,"Fuse is ready","Drag windows together to group them. Right-click the tray icon to save a workspace.",ToolTipIcon.Info);
     }
     protected override void Dispose(bool disposing)
     {
-        if(disposing) {manager.Dispose(); tray.Visible=false; tray.Dispose(); menu.Dispose(); dialog?.Dispose();}
+        if(disposing) {workspaces.Dispose(); manager.Dispose(); tray.Visible=false; tray.Dispose(); menu.Dispose(); dialog?.Dispose();}
         base.Dispose(disposing);
     }
 }
@@ -142,12 +159,14 @@ static class Program
         using var mutex=new Mutex(true,@"Local\Fuse.WindowGroups.1",out bool first);
         if(!first) { MessageBox.Show("Fuse is already running in the notification area.","Fuse"); return; }
         var prefs=Settings.Load();
+        bool openWorkspaces=args.Contains("--workspaces");
+        args=args.Where(s=>s!="--workspaces").ToArray();
         if(args.Length>1 && args[0]=="--only-pids")
         {
             prefs=new();
             foreach(var id in args.Skip(1)) prefs.Only.Add(int.Parse(id));
         }
-        using var tray = new Tray(prefs);
+        using var tray = new Tray(prefs,openWorkspaces);
         Application.Run(tray);
     }
 }
