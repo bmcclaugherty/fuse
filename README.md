@@ -4,7 +4,7 @@
 <h1 align="center">Fuse</h1>
 <p align="center"><strong>Drag Windows apps together. Move and resize them as a group.</strong></p>
 <p align="center">
-  Windows 11 x64 &nbsp; · &nbsp; <a href="https://github.com/bmcclaugherty/fuse/releases/tag/v0.2.0">v0.2.0</a> &nbsp; · &nbsp; Runs locally
+  Windows 11 x64 &nbsp; · &nbsp; <a href="https://github.com/bmcclaugherty/fuse/releases/tag/v0.3.0">v0.3.0</a> &nbsp; · &nbsp; Local window management
 </p>
 
 <p align="center">
@@ -30,6 +30,16 @@ Fuse lives in the Windows notification area. Pull a calculator alongside a brows
 3. Release when the teal connection appears. Drag the divider to adjust the split.
 
 The binaries are unsigned. The [release page](https://github.com/bmcclaugherty/fuse/releases/latest) includes SHA-256 checksums for both downloads.
+
+## Update notifications
+
+Fuse checks GitHub for the latest stable release once a day by default. If a newer version is available, **View release** opens that version’s GitHub page in your browser. **Remind me later** waits until the next daily check. **Skip this version** suppresses automatic prompts for that version only.
+
+Right-click the tray icon and choose **Check for updates…** to check immediately, even for a skipped version. For manual checks only, double-click the tray icon and clear **Check GitHub for updates daily** in Preferences.
+
+Fuse only requests public release metadata. GitHub receives the request, including your IP address and Fuse version. Your window titles, workspace data and settings stay on your PC. Fuse stores the next check time and skipped version in `%LOCALAPPDATA%\Fuse\update-check.json`. If GitHub is unreachable, it retries after six hours.
+
+Fuse never downloads or installs updates automatically. To upgrade, exit Fuse and run the newer MSI or replace your portable executable. Saved workspaces and preferences are retained.
 
 ## Saved workspaces
 

@@ -18,6 +18,10 @@ Use the .NET 10 SDK on Windows x64. Run `.\build.ps1` for the layout and workspa
 
 The sample-window test uses three real native sample windows displaying original travel content. A separate test harness drives desktop input, commands the restore of one window and verifies the geometry. The captions are rendered in a background window. All desktop tests restrict Fuse to their test process IDs.
 
+### Update checks
+
+The standard test run uses simulated GitHub responses. Run `dotnet run --project Tests -c Release -- --update-ui` on a Windows desktop to exercise the real prompt with a simulated release and browser. Run `dotnet run --project Tests -c Release -- --verify-release v0.3.0` with the expected latest stable tag to query GitHub. The update checker accepts stable tags in the form `vMAJOR.MINOR.PATCH`.
+
 ## Code map
 
 | Path | Responsibility |
@@ -27,6 +31,7 @@ The sample-window test uses three real native sample windows displaying original
 | `Fuse/Win.cs` | Win32 calls, eligibility and DWM bounds |
 | `Fuse/Glass.cs` | Connection previews and draggable dividers |
 | `Fuse/Program.cs` | Tray menu, preferences and application lifetime |
+| `Fuse/ReleaseFeed.cs` and `Fuse/UpdateController.cs` | Stable release metadata, daily schedule and update prompt |
 | `Fuse/Workspaces.cs` | Local storage, saved split trees and window matching |
 | `Fuse/WorkspaceRestore.cs` | Display mapping, validation and layout application |
 | `Fuse/WorkspaceController.cs` and `Fuse/WorkspaceDialog.cs` | Startup restore, saved layouts and window picker |

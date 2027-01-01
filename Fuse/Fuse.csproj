@@ -10,7 +10,7 @@
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <AssemblyName>Fuse</AssemblyName>
     <Description>Magnetic groups for desktop windows</Description>
-    <Version>0.2.0</Version>
+    <Version>0.3.0</Version>
     <Product>Fuse</Product>
     <Company>Fuse</Company>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>

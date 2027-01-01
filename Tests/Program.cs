@@ -1,5 +1,15 @@
 using Fuse;
 
+if (args is ["--update-ui"])
+{
+    UpdateTests.ExerciseUI();
+    return;
+}
+if (args is ["--verify-release", var expected])
+{
+    await UpdateTests.VerifyPublished(expected);
+    return;
+}
 static void Expect(bool value)
 {
     if (!value) throw new Exception("Geometry assertion failed");
@@ -42,3 +52,4 @@ for (int run=0;run<300;run++)
 }
 Console.WriteLine("PASS • Four edges, sample layout, collapse, minimums, 300 randomized sequences");
 WorkspaceTests.Run(triple,screen);
+await UpdateTests.Run();

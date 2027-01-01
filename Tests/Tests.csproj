@@ -9,5 +9,8 @@
   <ItemGroup>
     <Compile Include="../Fuse/Layout.cs" Link="Layout.cs"/>
     <Compile Include="../Fuse/Workspaces.cs" Link="Workspaces.cs"/>
+    <Compile Include="../Fuse/ReleaseFeed.cs" Link="ReleaseFeed.cs"/>
+    <Compile Include="../Fuse/FuseForm.cs" Link="FuseForm.cs"/>
+    <Compile Include="../Fuse/UpdateController.cs" Link="UpdateController.cs"/>
   </ItemGroup>
 </Project>

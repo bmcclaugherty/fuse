@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.3.0](https://github.com/bmcclaugherty/fuse/releases/tag/v0.3.0) · December 31, 2026
+
+- Check GitHub daily for newer stable releases, or check manually from the tray.
+- Open release notes in the browser, postpone a reminder or skip one release.
+- Turn off scheduled checks in Preferences. Downloads, installation and restarts remain manual.
+
 ## [0.2.0](https://github.com/bmcclaugherty/fuse/releases/tag/v0.2.0) · December 30, 2026
 
 - Save named workspaces with multiple groups, nested splits, gaps and monitor placement.

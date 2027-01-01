@@ -9,6 +9,7 @@ sealed class Settings
     public int Distance { get; set; }=44;
     public int Gap { get; set; }=10;
     public string[] Excluded { get; set; }=[];
+    public bool CheckForUpdates { get; set; }=true;
     [JsonIgnore] public HashSet<int> Only { get; }=[];
     static string FileName => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Fuse","settings.json");
     public static Settings Load()
@@ -39,7 +40,7 @@ sealed class Preferences : Form
         Icon=icon;
         AutoScaleMode=AutoScaleMode.Dpi;
         AutoScaleDimensions=new(96,96);
-        ClientSize=new(460,510);
+        ClientSize=new(460,588);
         FormBorderStyle=FormBorderStyle.FixedDialog;
         StartPosition=FormStartPosition.CenterScreen;
         MaximizeBox=MinimizeBox=false;
@@ -69,9 +70,12 @@ sealed class Preferences : Form
         var apps=new TextBox{Location=new(26,322),Size=new(406,29),Text=string.Join(", ",prefs.Excluded),PlaceholderText="Example: Teams, Photoshop"};
         using var key=Registry.CurrentUser.OpenSubKey(Key);
         var startup=new CheckBox{Text="Start Fuse when I sign in",Checked=key?.GetValue("Fuse")!=null,Location=new(26,376),AutoSize=true};
-        var save=new Button{Text="Save changes",Location=new(280,441),Size=new(152,42),BackColor=Color.FromArgb(120,238,211),ForeColor=Color.FromArgb(10,39,41),FlatStyle=FlatStyle.Flat};
+        var checks=new CheckBox{Text="Check GitHub for updates daily",Checked=prefs.CheckForUpdates,Location=new(26,414),AutoSize=true};
+        Controls.Add(checks);
+        LabelAt($"Fuse {ReleaseFeed.Current}   ·   You choose when to download and install.",455,9);
+        var save=new Button{Text="Save changes",Location=new(280,519),Size=new(152,42),BackColor=Color.FromArgb(120,238,211),ForeColor=Color.FromArgb(10,39,41),FlatStyle=FlatStyle.Flat};
         save.FlatAppearance.BorderSize=0;
-        var cancel=new Button{Text="Cancel",Location=new(172,441),Size=new(96,42),FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
+        var cancel=new Button{Text="Cancel",Location=new(172,519),Size=new(96,42),FlatStyle=FlatStyle.Flat,DialogResult=DialogResult.Cancel};
         cancel.FlatAppearance.BorderSize=0;
         Controls.AddRange([apps,startup,cancel,save]);
         AcceptButton=save; CancelButton=cancel;
@@ -85,7 +89,10 @@ sealed class Preferences : Form
                 prefs.Gap=(int)gap.Value;
                 prefs.Excluded=apps.Text.Split(',',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries)
                     .Select(s=>s.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)?s[..^4]:s).ToArray();
-                prefs.Save();
+                bool previous=prefs.CheckForUpdates;
+                prefs.CheckForUpdates=checks.Checked;
+                try { prefs.Save(); }
+                catch { prefs.CheckForUpdates=previous; throw; }
                 Close();
             }
             catch(Exception e) {MessageBox.Show(e.Message,"Unable to save");}
@@ -99,6 +106,7 @@ sealed class Tray : ApplicationContext
     readonly Manager manager;
     readonly WorkspaceController workspaces;
     readonly ContextMenuStrip menu=new();
+    readonly UpdateController updates;
     Preferences? dialog;
     public Tray(Settings prefs, bool openWorkspaces)
     {
@@ -110,6 +118,7 @@ sealed class Tray : ApplicationContext
         {
             if(dialog is { IsDisposed:false }) {dialog.Activate(); return;}
             dialog=new(prefs,icon);
+            dialog.FormClosed+=(_,_)=>updates!.SetEnabled(prefs.CheckForUpdates);
             dialog.Show();
             dialog.Activate();
         }
@@ -124,6 +133,9 @@ sealed class Tray : ApplicationContext
         var stop=menu.Items.Add("Cancel startup restore",null,(_,_)=>workspaces.StopWaiting());
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Preferences…",null,(_,_)=>Open());
+        updates=new(menu,icon,prefs.CheckForUpdates,prefs.Only.Count!=0,
+            ()=>!manager.Busy && !workspaces.Waiting && !menu.Visible && !Win.Down(1) &&
+                !Application.OpenForms.Cast<Form>().Any(f=>f.Visible && f is not Glass));
         var pause=menu.Items.Add("Pause and release groups",null,(_,_)=>{ workspaces.StopWaiting(); manager.Pause(!manager.Paused); });
         var release=menu.Items.Add("Ungroup all",null,(_,_)=>manager.Release());
         menu.Opening+=(_,_)=>{
@@ -146,7 +158,7 @@ sealed class Tray : ApplicationContext
     }
     protected override void Dispose(bool disposing)
     {
-        if(disposing) {workspaces.Dispose(); manager.Dispose(); tray.Visible=false; tray.Dispose(); menu.Dispose(); dialog?.Dispose();}
+        if(disposing) {updates.Dispose(); workspaces.Dispose(); manager.Dispose(); tray.Visible=false; tray.Dispose(); menu.Dispose(); dialog?.Dispose();}
         base.Dispose(disposing);
     }
 }
